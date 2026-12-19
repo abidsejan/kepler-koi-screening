@@ -1,0 +1,340 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{stfloats}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em T\kern-.1em\lower.7ex\hbox{E}\kern-.125em X}}
+
+% Compact float spacing for the IEEE conference layout.
+\setlength{\textfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\floatsep}{2pt plus 1pt minus 1pt}
+\setlength{\dblfloatsep}{2pt plus 1pt minus 1pt}
+\setlength{\intextsep}{2pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+\setlength{\abovedisplayskip}{3pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{3pt plus 1pt minus 1pt}
+\setlength{\abovedisplayshortskip}{2pt plus 1pt minus 1pt}
+\setlength{\belowdisplayshortskip}{2pt plus 1pt minus 1pt}
+\renewcommand{\arraystretch}{0.93}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.80}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\dblfloatpagefraction}{0.80}
+
+\begin{document}
+
+\title{Explainable Stacking Ensemble for Host-Star-Aware Exoplanet Candidate Screening on Kepler KOI Data}
+
+\author{%
+\IEEEauthorblockN{Mohammad Abid Hasan}
+\IEEEauthorblockA{\textit{Dept. of Computer Science}\\
+\textit{and Engineering}\\
+\textit{American International}\\
+\textit{University-Bangladesh}\\
+Dhaka, Bangladesh\\
+24-58096-2@student.aiub.edu}
+\and
+\IEEEauthorblockN{Zayema Nuha}
+\IEEEauthorblockA{\textit{Dept. of Computer Science}\\
+\textit{and Engineering}\\
+\textit{American International}\\
+\textit{University-Bangladesh}\\
+Dhaka, Bangladesh\\
+24-58165-2@student.aiub.edu}
+\and
+\IEEEauthorblockN{Niyamul Islam Nishad}
+\IEEEauthorblockA{\textit{Dept. of Computer Science}\\
+\textit{and Engineering}\\
+\textit{American International}\\
+\textit{University-Bangladesh}\\
+Dhaka, Bangladesh\\
+24-58046-2@student.aiub.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+The Kepler mission identified thousands of transit-like signals, many of which were later classified as false positives. Reviewing every signal manually is time-consuming, motivating automated methods for candidate screening. This study develops an explainable machine-learning pipeline to distinguish confirmed exoplanets from false positives using numerical measurements in the NASA Kepler Objects of Interest (KOI) cumulative table. The labelled dataset contains 7,316 objects (2,293 confirmed and 5,023 false positives). To reduce target leakage, vetting-derived columns are excluded, and objects are partitioned by host star so that no host appears in both training and test sets. Seven classifiers, two feature-reduction approaches (RFECV and PCA), and three class-imbalance strategies are evaluated. A tuned stacking ensemble combining Random Forest, XGBoost, and an RBF-SVM with a logistic-regression meta-learner achieves 95.2\% test accuracy, an F1-score of 0.923, and a ROC-AUC of 0.990. Five-fold group cross-validation yields an accuracy of $0.948\pm0.004$. The ensemble is not statistically distinguishable from the strongest individual models under the paired tests used. Uncertainty measurements provide the largest performance improvement, whereas RFECV and SMOTE do not improve the selected configuration. Five explanation approaches show moderate agreement, with planet radius and transit-duration uncertainty recurring among the important features. The resulting scores are intended to support candidate vetting, not to replace scientific validation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Exoplanet, Kepler Objects of Interest, explainable AI, SHAP, stacking ensemble, class imbalance, feature selection
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+From 2009 to 2018, the Kepler space telescope monitored hundreds of thousands of stars and recorded periodic decreases in brightness \cite{prithivraj2023}. These signals are catalogued as Kepler Objects of Interest (KOIs), but eclipsing binaries, blended sources, and instrumental effects can mimic planetary transits \cite{rafaih2025}. Candidate screening must therefore distinguish confirmed planets from false positives.
+
+Machine-learning approaches use either light curves or catalogue measurements. CNNs have been applied to real and synthetic curves and to single-transit recovery \cite{cuellar2022,hansen2024}, whereas catalogue-based studies use derived stellar and planetary parameters \cite{rafaih2025,luz2024,gou2025}. Their reported results are not directly comparable because datasets, labels, class distributions, and validation strategies differ; some evaluations also involve few positive host stars \cite{karimi2025,luz2024}. Retaining vetting-derived variables or splitting observations without grouping by host star may further inflate performance. Explainability is also often limited to a single model or technique \cite{gou2025,islam2026}.
+
+This study evaluates the KOI cumulative table using leakage control and host-star-aware partitioning. It asks whether catalogue measurements distinguish confirmed planets from false positives; whether uncertainty features, RFECV, or PCA improve classification; how class weighting and resampling affect precision and recall; and whether different explanation methods agree on important features. The contributions are:
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{2pt}\setlength{\parsep}{0pt}
+    \item A KOI classification pipeline that excludes vetting-derived predictors and separates training and test data by host star, with preprocessing fitted within training folds.
+    \item A comparison of seven individual classifiers and a tuned stacking ensemble across alternative feature sets and class-imbalance strategies.
+    \item A five-method explainability analysis, together with a screening assessment of the 2,248 unresolved candidates in the dataset.
+\end{itemize}
+The remainder of the paper reviews related work, describes the methodology, presents the experimental results, and concludes with the study's limitations and directions for future work.
+
+%=====================================================================
+\section{Literature Review}
+%=====================================================================
+Exoplanet machine-learning studies differ in both input representation and prediction task. This review groups relevant work into catalogue-based classification, light-curve or flux-based detection, and image-like or multimodal approaches. Table~\ref{tab:lit} summarizes nine representative studies; their scores provide context, not a direct ranking, because datasets, labels, and validation protocols differ.
+
+\begin{table*}[!t]
+\caption{Selected Machine-Learning Studies on Exoplanet Detection and Candidate Classification}
+\label{tab:lit}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.96}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.45cm}>{\raggedright\arraybackslash}p{2.65cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Studies} & \textbf{Dataset} & \textbf{Approach} & \textbf{Reported result} & \textbf{Relevance to this work / limitation}\\
+\midrule
+Rafaih and Murray, 2025 \cite{rafaih2025} & Derived parameters from the KOI catalogue & LR, RF, SVM, and tabular CNN & Up to 92.2\% validation accuracy & Supports catalogue-only screening; feature provenance remains important.\\
+Luz et al., 2024 \cite{luz2024} & Cleaned KOI data; confirmed and candidate classes & Comparison of five ensemble methods; stacking performed best & 83.08\% accuracy; 82.41\% F1 & Motivates stacking, but false positives were excluded from the target set.\\
+Gou, 2025 \cite{gou2025} & KOI table, 9,564 rows & Classical classifiers with domain-selected features; RF performed best & 84.98\% accuracy & Provides a tabular baseline and RF feature importance; uses a narrow feature set.\\
+Bhamare et al., 2021 \cite{bhamare2021} & Cumulative KOI table & SVM, RF, AdaBoost, and feed-forward NN comparison & AdaBoost F1 approximately 0.98 & Directly relevant KOI classification; results require protocol-aware comparison.\\
+Karimi et al., 2025 \cite{karimi2025} & Kepler flux time series for 5,074 stars & LR, KNN, DT, and RF; SMOTE for imbalance & RF accuracy 99.8\% & Relevant to imbalance handling, but uses flux-series data and a different evaluation setting.\\
+Cu\'ellar et al., 2022 \cite{cuellar2022} & Real and synthetic Kepler light curves & CNN trained on mixed real and synthetic data & 98\% accuracy; 0.9801 F1 & Demonstrates augmentation for light-curve detection; test set contained 200 real curves.\\
+Hansen and Dittmann, 2024 \cite{hansen2024} & Kepler light curves and spacecraft diagnostics & CNN ensemble for single-transit recovery & $>80\%$ sensitivity for periods up to 800 days & Addresses long-period single transits rather than catalogue-level binary screening.\\
+Choudhary et al., 2025 \cite{choudhary2025} & Kepler TCE light curves represented as images & Vision transformer using recurrence plots and GAFs & 89.46\% recall; 85.09\% precision & Explores temporal representations; under-sampling reduces the training set.\\
+Islam, 2026 \cite{islam2026} & Kepler-labelled data and TESS candidates & Multimodal CNN with multi-head attention & 86.3\% accuracy; 0.9549 AUC & Combines light curves and stellar parameters; cross-mission transfer remains relevant.\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Catalogue-Derived Parameters and Tabular Classification}
+Catalogue-based studies test whether derived stellar and planetary measurements can separate planets from false positives without processing complete light curves. Rafaih and Murray \cite{rafaih2025} compare logistic regression, Random Forest, SVM, and a tabular CNN using KOI parameters, reporting approximately 92.2\% validation accuracy. This supports catalogue-only screening, while their discussion of stellar-eclipse diagnostics highlights the importance of feature provenance. We follow this direction but exclude vetting-derived predictors and test generalization to unseen host stars.
+
+Luz et al. \cite{luz2024} report 83.08\% accuracy and 82.41\% F1 for tuned stacking, motivating our ensemble design. Their task, however, distinguishes confirmed objects from candidates after excluding false positives, unlike our confirmed-versus-false-positive task. Gou \cite{gou2025} reports 84.98\% accuracy for Random Forest on the 9,564-row KOI table and provides feature-importance analysis. Regad\'io \cite{regadio2025} applies PCA to 26 KOI parameters before variational quantum-circuit classification, making the study relevant to dimensionality reduction but not directly comparable to our classical models. These works motivate testing multiple classifiers, the 13 base measurements, 20 uncertainty measurements, and complementary explanation methods rather than relying on one estimator's feature ranking.
+
+Bhamare et al. \cite{bhamare2021} compare SVM, Random Forest, AdaBoost, and a feed-forward neural network on confirmed and false-positive KOIs, reporting an F1-score near 0.98 for AdaBoost. Their target is close to ours, but comparisons require aligned feature definitions and validation protocols. Kamal et al. compare Random Forest, gradient boosting, voting, and stacking with ANOVA, mutual-information, and recursive feature-elimination procedures on the cumulative KOI table \cite{kamal_gb}. Their reported 99.80\% mean accuracy is relevant to KOI ensemble research, but predictor definitions and host-star partitioning must be matched before interpreting it as a benchmark.
+
+\subsection{Light-Curve and Flux-Based Detection}
+Light-curve and flux-based studies retain temporal information in photometric observations. Cu\'ellar et al. \cite{cuellar2022} train a CNN on real and synthetic Kepler curves and report 98\% accuracy and 0.9801 F1 on 200 real test curves. Hansen and Dittmann \cite{hansen2024} use a CNN ensemble and spacecraft diagnostics for single-transit recovery, achieving over 80\% sensitivity for periods up to 800 days. Prithivraj and Kumari compare CNN, ResNet, and Siamese networks on Kepler/K2 light curves, while Priyadarshini and Puri evaluate an Ensemble-CNN on flux data \cite{prithivraj2023,priyadarshini2021}. These studies demonstrate the value of temporal information, but their detection tasks differ from catalogue-level confirmed-versus-false-positive classification. Our model is therefore intended for initial prioritization, not to replace light-curve vetting.
+
+Karimi et al. \cite{karimi2025} compare four classifiers on flux measurements from 5,074 stars and report 99.8\% Random Forest accuracy with SMOTE. Agnes et al. use semi-supervised and auxiliary-classifier GANs on K2 curves, reporting precision and recall of 1.00 on their test data \cite{agnes2022}. Malik et al. extract 789 TSFresh features for LightGBM and report 0.948 AUC and 0.96 recall on Kepler data \cite{malik2022}. These results motivate our imbalance experiments, but their inputs and validation settings differ from our derived-parameter task. We therefore compare class weighting, SMOTE, and random oversampling within training folds, focusing on macro-F1 and the precision--recall trade-off.
+
+\subsection{Temporal Representations, Multimodal Models, and Explainability}
+Choudhary et al. \cite{choudhary2025} represent Kepler threshold-crossing-event curves as Gramian Angular Field and recurrence-plot images and use a vision transformer. Recurrence plots yield 89.46\% recall and 85.09\% precision; their under-sampling strategy also reduces the training set. In contrast, our tabular experiments retain catalogue measurements and compare balancing methods without discarding majority-class samples.
+
+Islam's ExoNet \cite{islam2026} combines global and transit-centred phase-folded curves with stellar parameters through CNN encoders and multi-head attention, reporting 86.3\% accuracy and 0.9549 ROC-AUC on Kepler data before application to unresolved TESS candidates. Its attention and ablation analyses interpret multimodal contributions, while the cross-mission application raises transferability questions. Other reviewed explanations include Random Forest feature importance \cite{gou2025}; however, a single-model explanation does not establish agreement across methods or explain a heterogeneous stack.
+
+Overall, prior work demonstrates the value of catalogue and temporal representations, but also shows that performance depends on labels, features, and validation design. The reviewed studies do not jointly assess host-star-aware splitting, vetting-feature exclusion, uncertainty-feature ablation, feature reduction, imbalance strategies, and cross-method explanation agreement. Our study addresses this combination as an interpretable first-stage screening approach, while retaining light-curve vetting for unresolved candidates.
+
+
+
+%=====================================================================
+\section{Methodology}
+%=====================================================================
+\subsection{Dataset Description}
+The Kepler Objects of Interest (KOI) cumulative table was obtained from the NASA Exoplanet Archive \cite{nea_koi} through a public mirror in the catalogue column layout. It contains 9,564 rows and 50 columns. The target, \texttt{koi\_disposition}, comprises 2,293 CONFIRMED (class 1), 5,023 FALSE POSITIVE (class 0), and 2,248 CANDIDATE objects. The 7,316 labelled objects (31.3\% confirmed) are used for training and evaluation; candidates are reserved for screening. Inputs comprise 33 numerical measurements: 13 transit, planetary, and stellar parameters plus 20 uncertainty measurements. Fig.~\ref{fig:eda} shows class counts and selected feature distributions.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.76\textwidth]{fig_eda.pdf}
+\caption{Exploratory analysis of the KOI table: (a) disposition counts (FP: false positive, CONF: confirmed, CAND: candidate); (b)--(d) distributions of model SNR, planet radius, and orbital period for the two labelled classes.}
+\label{fig:eda}
+\end{figure*}
+
+\subsection{System Architecture}
+Fig.~\ref{fig:arch} summarizes data inspection, leakage control, host-star partitioning, fold-wise preprocessing, model selection, evaluation, explainability, and candidate screening. Unresolved candidates are scored only after model selection and held-out testing.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig_architecture.pdf}
+\caption{System architecture showing the KOI data source, leakage-aware preparation, host-star partitioning, fold-wise preprocessing and model training, held-out evaluation, explainability, and candidate screening.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Data Preprocessing}
+Identifier and sky-position fields, together with vetting-derived variables, are excluded to limit target leakage: the four \texttt{koi\_fpflag} columns, \texttt{koi\_score}, \texttt{koi\_pdisposition}, \texttt{kepler\_name}, \texttt{koi\_tce\_delivname}, and \texttt{koi\_tce\_plnt\_num}. No observation is removed solely as an outlier. A signed logarithmic transformation,
+\begin{equation}
+ x'=\operatorname{sign}(x)\log(1+|x|),
+\end{equation}
+is applied to features whose absolute skewness exceeds one.
+
+\emph{Missing values:} Of the 33 input features, 30 contain missing values (maximum feature-wise missing rate: 5.6\%). Missingness is non-random: objects with missing stellar-uncertainty measurements have a confirmed rate of 0.3\%, versus 33\% overall. Missing values are imputed with the training-fold median. Binary missingness indicators changed XGBoost macro-F1 by only 0.0005 (0.9371 versus 0.9366) and were not retained. The data contain no duplicate rows or constant columns. Eighteen feature pairs correlate above 0.9, mainly among related uncertainty measurements; they are retained in the evaluated feature set.
+
+\emph{Encoding and scaling:} All predictors are numerical, so categorical encoding is not required. Features are standardized as $z=(x-\mu)/\sigma$ using training data. The stratified, group-aware 80/20 split is performed by \texttt{kepid}, yielding 5,852 training and 1,464 test rows (5,163 and 1,292 host stars, respectively), with no host overlap. Development uses five-fold stratified group cross-validation. Class weights, SMOTE, and random oversampling are evaluated within training folds; imputation, scaling, and resampling are never fitted on validation or test observations.
+
+\subsection{Feature Selection}
+The full 33-feature set is compared with RFECV and PCA. RFECV uses a 100-tree Random Forest that removes two features per iteration; three-fold macro-F1 selects the subset size, with at least eight features retained. PCA retains 95\% of explained variance. Both procedures are refitted within each training fold.
+
+\subsection{Machine-Learning Models}
+We evaluate logistic regression (LR), $k$-nearest neighbours (KNN), RBF-SVM, decision tree (DT), Random Forest (RF), AdaBoost, and XGBoost. Each is tuned by grid search with five-fold cross-validation and macro-F1.
+
+The proposed stacking ensemble uses RF, XGBoost, and SVM as base learners and logistic regression as the meta-learner. The base learners are fitted using their respective tuned settings. Their out-of-fold outputs, denoted by $z_k(x)$, are used by the meta-learner to estimate
+\begin{equation}
+ p(y=1\mid x)=\sigma\left(\beta_0+\sum_k\beta_k z_k(x)\right),
+\end{equation}
+where $\sigma(\cdot)$ is the logistic function. The internal folds are also grouped by host star, so predictions used to train the meta-learner are generated without using the corresponding host star to fit the base learner. Models are selected using cross-validated macro-F1.
+
+\subsection{Evaluation Metrics}
+With the confirmed class as positive, TP, TN, FP, and FN define accuracy, precision, recall, F1-score, macro-F1, ROC-AUC, and Matthews correlation coefficient (MCC):
+{\small
+\begin{align}
+\text{Acc}&=\frac{TP+TN}{TP+TN+FP+FN},\quad
+\text{Prec}=\frac{TP}{TP+FP},\\
+\text{Rec}&=\frac{TP}{TP+FN},\quad
+F_1=\frac{2\,\text{Prec}\cdot\text{Rec}}{\text{Prec}+\text{Rec}},\\
+\text{macro-}F_1&=\frac{1}{2}\left(F_1^{(1)}+F_1^{(0)}\right),\\
+\text{MCC}&=\frac{TP\,TN-FP\,FN}{\sqrt{(TP+FP)(TP+FN)\!(TN+FP)(TN+FN)}}.
+\end{align}}
+
+ROC-AUC measures the ranking ability of the model across classification thresholds. Confidence intervals are estimated from 1,000 bootstrap resamples, and paired model differences are assessed using the exact McNemar test. RMSE and MAE are not reported because the task is classification rather than regression.
+
+\subsection{Explainability Methods}
+Feature contributions are examined with five methods. SHAP assigns each feature the Shapley value:
+\begin{equation}
+\phi_i=\sum_{S\subseteq F\setminus\{i\}}
+\frac{|S|!(|F|-|S|-1)!}{|F|!}
+\left[f(S\cup\{i\})-f(S)\right],
+\end{equation}
+with exact computation used for tree-based models. Permutation importance is measured as the mean decrease in macro-F1 after a feature is shuffled (15 repeats, or 8 repeats for the stack). The remaining approaches are Random Forest mean decrease in impurity (MDI), standardized logistic-regression coefficients, and rules from a depth-3 decision tree. SHAP, MDI, and tree rules are used to interpret individual models. Permutation importance, which is model-agnostic, is also applied to the complete stacking ensemble. Agreement between feature rankings is assessed using Spearman's $\rho$ and the top-five Jaccard index.
+
+\subsection{Experimental Setup}
+Experiments were conducted using Google Colaboratory (Colab),
+which provides a hosted Python notebook environment. The
+experiments were executed using the computational resources
+allocated to the Colab runtime. The environment used Python
+3.13, scikit-learn 1.9.1, imbalanced-learn 0.14.2,
+XGBoost 3.4.1, and SHAP 0.54, with random seed 42.
+The complete experimental pipeline required approximately
+20 minutes to execute.
+
+%=====================================================================
+\section{Experimental Results}
+%=====================================================================
+\subsection{Model Comparison and Feature Ablation}
+Table~\ref{tab:models} reports test results for 1,464 objects from unseen host stars. The stack and SVM achieve 0.952 accuracy; the stack has the highest precision, F1, macro-F1, MCC, and ROC-AUC. Accuracy intervals for the stack and XGBoost overlap (0.943--0.963 and 0.939--0.961). McNemar tests find no significant stack difference from SVM ($p=1.0$) or XGBoost ($p=0.50$), but differences from LR, KNN, DT, RF, and AdaBoost are significant ($p\leq0.002$). The stack is therefore comparable to, not significantly better than, the strongest individual models.
+
+\begin{table}[!t]
+\caption{Held-Out Test Results (Positive Class: Confirmed). The Proposed Model Is Marked with *}
+\label{tab:models}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{mF1} & \textbf{AUC} & \textbf{MCC}\\
+\midrule
+\input{tables/models_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablate} presents five-fold group-CV ablations. Adding 20 uncertainty measurements raises XGBoost macro-F1 from 0.917 to 0.938; RFECV is slightly lower and PCA reduces performance.
+
+\begin{table}[!t]
+\caption{Ablation of Feature Sets (Top) and Imbalance Handling (Bottom), Using Five-Fold Group CV}
+\label{tab:ablate}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Setting} & \textbf{mF1 (mean)} & \textbf{mF1 (XGB)} & \textbf{Rec} & \textbf{Prec}\\
+\midrule
+\input{tables/ablation_rows.tex}\\
+\bottomrule
+\multicolumn{5}{@{}l@{}}{\textsuperscript{a}Weighted loss/sample weights; KNN has no class-weight option.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.82\textwidth]{fig_eval.pdf}
+\caption{Test-set evaluation: (a) ROC curves and (b) precision--recall curves for all eight models; (c) confusion matrix of the proposed tuned stack.}
+\label{fig:eval}
+\end{figure*}
+
+\subsection{Pipeline Development}
+The incremental evaluation showed that signed-log transformation and scaling changed XGBoost macro-F1 only from 0.918 to 0.917, whereas adding the 20 uncertainty features increased it to 0.938. RFECV and SMOTE reduced the score slightly to 0.936 and 0.935, respectively. Stacking and hyperparameter tuning raised macro-F1 to 0.940. Scaling remains useful for LR, KNN, SVM, and the stack, even though it provides little benefit to the tree-based XGBoost model.
+
+\subsection{Class Imbalance and Leakage Control}
+Confirmed planets form 31.3\% of labelled data. In cross-validation, class weights, SMOTE, and random oversampling raise recall from about 0.89 to 0.91--0.93, but reduce precision from about 0.88 to 0.84--0.85, slightly lowering macro-F1. For XGBoost on the test set, SMOTE changes recall/precision to 0.922/0.912, compared with 0.913/0.925 without resampling. Resampling is therefore useful when missed planets carry greater cost than false-positive alerts; it is applied only within training folds.
+
+Adding the four false-positive flags to Random Forest raises accuracy to 99.04\%, about 3.8 percentage points above the proposed model, demonstrating why pipeline-generated predictors are excluded.
+
+\subsection{Five-Fold Group Cross-Validation}
+Table~\ref{tab:folds} shows stable development results (accuracy SD 0.004; ROC-AUC SD 0.002), with fold means close to held-out test results.
+
+\begin{table}[!t]
+\caption{Five-Fold Group Cross-Validation Results for the Proposed Model}
+\label{tab:folds}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Metric} & \textbf{Fold 1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{Mean$\pm$SD}\\
+\midrule
+\input{tables/folds_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% The previous-work comparison is consolidated in Table~\ref{tab:lit} and Section II to avoid duplicating the literature summary.
+
+\subsection{Explainability Results}
+Table~\ref{tab:xai} and Fig.~\ref{fig:xai} show the top features and ranking agreement with XGBoost SHAP, measured by Spearman's $\rho$ and top-five Jaccard. Planet radius and transit-duration uncertainty frequently rank highly, but these are model relationships rather than physical rules. XGBoost permutation importance agrees most with SHAP ($\rho=0.77$), compared with the stack ($0.47$) and LR coefficients ($0.18$). Correlated predictors may share importance; no single ranking fully explains model behaviour.
+
+\begin{table}[!t]
+\caption{Top Features by Explanation Method and Agreement with SHAP}
+\label{tab:xai}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lp{3.3cm}cc@{}}
+\toprule
+\textbf{Method (model)} & \textbf{Top-3 features} & $\boldsymbol\rho$ & \textbf{J@5}\\
+\midrule
+\input{tables/xai_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.70\textwidth]{fig_xai.pdf}
+\caption{(a) Top-10 feature rankings, scaled to the largest value for each method: RF MDI, stack and XGBoost permutation importance, and XGBoost mean $|$SHAP$|$. (b) SHAP beeswarm plot for XGBoost.}
+\label{fig:xai}
+\end{figure*}
+
+The stack was applied to the 2,248 unresolved candidates: 823 scored at least 0.5, including 450 at least 0.9, while 1,038 scored below 0.1. These are prioritization scores, not calibrated probabilities or discoveries; candidates remain unresolved and require light-curve vetting. The stack is interpreted with permutation importance, while other methods explain their respective individual models.
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+The host-star-aware stack achieved 95.2\% test accuracy, 0.923 F1, and 0.990 ROC-AUC; five-fold group cross-validation yielded $0.948\pm0.004$ accuracy. Uncertainty measurements provided the largest gain, whereas RFECV and SMOTE did not improve the selected configuration. The ensemble was comparable to SVM and XGBoost, not significantly better.
+
+The study uses one cumulative catalogue and one family of host-star-aware partitions. Catalogue measurements span different activity products, and SHAP, MDI, and tree rules explain individual models rather than the complete stack. Candidate scores have not been calibrated, and labelled-set performance does not establish performance on unresolved candidates. Future work should add light curves, test transfer to TESS, explain and calibrate the complete stack, and evaluate independently assembled data.
+
+\section*{Data Availability}
+The KOI cumulative table is available from the NASA Exoplanet Archive \cite{nea_koi}. The experiments use a public mirror in the same column layout; the project release should record its exact URL and retrieval date. Code, tables, figures, and \texttt{run\_all.sh} are provided for reproducibility.
+
+\section*{Acknowledgment}
+The authors thank the Department of Computer Science and Engineering, American International University-Bangladesh, for its support. This work uses data from the NASA Exoplanet Archive, operated by Caltech under contract with NASA.
+
+{\small
+\bibliographystyle{IEEEtran}
+\bibliography{references}}
+
+\end{document}

@@ -1,0 +1,8 @@
+model,cv_macro_f1,params
+Logistic Regression,0.9033530071304117,"{""C"": 1}"
+KNN,0.9185863923580243,"{""n_neighbors"": 5, ""weights"": ""distance""}"
+SVM (RBF),0.9307386068213621,"{""C"": 100, ""gamma"": 0.01}"
+Decision Tree,0.90775858234337,"{""max_depth"": 6, ""min_samples_leaf"": 5}"
+Random Forest,0.9283225697865184,"{""max_depth"": 24, ""max_features"": ""sqrt"", ""min_samples_leaf"": 1}"
+AdaBoost,0.9215088054063199,"{""learning_rate"": 1.0, ""n_estimators"": 300}"
+XGBoost,0.9388460166752133,"{""learning_rate"": 0.1, ""max_depth"": 6, ""n_estimators"": 600}"

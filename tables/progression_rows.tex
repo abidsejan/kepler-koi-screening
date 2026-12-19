@@ -1,0 +1,7 @@
+Raw XGBoost, 13 base features, no preprocessing & 0.929 & 0.876 & 0.902 & 0.889 & 0.918 & 0.977 & \checkmark \\
++ Median imputation, signed-log, scaling & 0.928 & 0.877 & 0.898 & 0.887 & 0.917 & 0.977 & \checkmark \\
++ 20 uncertainty (error) features (33 total) & 0.947 & 0.915 & 0.915 & 0.915 & 0.938 & 0.984 & \checkmark \\
++ RFECV feature selection & 0.945 & 0.912 & 0.911 & 0.912 & 0.936 & 0.983 & -- \\
++ SMOTE oversampling (training folds only) & 0.944 & 0.899 & 0.926 & 0.912 & 0.935 & 0.984 & -- \\
++ Stacking ensemble (RF + XGB + SVM, default settings) & 0.948 & 0.928 & 0.905 & 0.916 & 0.939 & 0.982 & \checkmark \\
+\textbf{+ Hyper-parameter tuning of base learners (proposed)*} & \textbf{0.948} & \textbf{0.924} & \textbf{0.910} & \textbf{0.917} & \textbf{0.940} & \textbf{0.983} & \checkmark

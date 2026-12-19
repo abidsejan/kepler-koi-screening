@@ -1,0 +1,19 @@
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Between 2009 and 2018, the Kepler space telescope watched hundreds of thousands of stars and logged tiny, periodic dips in their brightness \cite{prithivraj2023}. Each dip that survives the pipeline becomes a Kepler Object of Interest (KOI). Most of them are not planets. Eclipsing binaries, blended background stars and instrument artefacts can all mimic a transit \cite{rafaih2025}. Every KOI therefore has to be vetted before anyone calls it a planet.
+
+Manual vetting is slow, so machine learning has taken over part of the job. Some groups feed light curves to neural networks. Cu\'ellar et al.\ \cite{cuellar2022} trained a CNN on real and synthetic curves. Hansen and Dittmann \cite{hansen2024} recovered single transits with a CNN ensemble. Others stay with the KOI catalogue. Rafaih and Murray \cite{rafaih2025} showed that derived parameters alone carry screening signal. Luz et al.\ \cite{luz2024} and Gou \cite{gou2025} compared ensemble and classical models on the same table.
+
+Reading these studies side by side, we found four recurring problems. First, the headline scores are not comparable. Karimi et al.\ \cite{karimi2025} report 99.8\% accuracy on star-level flux data with only 37 positive stars, while Luz et al.\ \cite{luz2024} report 83.08\% after deleting the false-positive class. Second, leakage is rarely addressed. Bhamare et al.\ \cite{bhamare2021} reach about 98\% F1, yet some of their feature sets reportedly include the pipeline's own false-positive flags. Third, imbalance strategies are seldom compared. Choudhary et al.\ \cite{choudhary2025} tested under-sampling and saw only a modest, representation-dependent change. Fourth, explanations are thin. Gou \cite{gou2025} offers one forest importance ranking, and Islam \cite{islam2026} relies on attention and ablation.
+
+Here's the gap. None of the reviewed studies combines a leakage-controlled setup, a host-star-aware evaluation, a joint comparison of feature sets and imbalance strategies, and a cross-checked explanation of its predictions. Our aim is to close it for the KOI cumulative table with a tuned stacking ensemble, and to ask four questions. \textbf{RQ1:} how well do catalogue measurements alone separate confirmed planets from false positives? \textbf{RQ2:} do uncertainty columns, feature selection or PCA improve performance? \textbf{RQ3:} which imbalance strategy is worth using? \textbf{RQ4:} which features drive the predictions, and do different explanation methods agree?
+
+The core contributions of our work include the following.
+\begin{itemize}
+\item A leakage-controlled, host-star-aware KOI pipeline with all preprocessing fitted inside training folds.
+\item A tuned stacking ensemble (RF, XGBoost, SVM, logistic meta-learner) compared with seven single classifiers and eight feature and imbalance settings.
+\item A five-method explainability study that shows where the methods disagree, plus a screening run over 2,248 candidates.
+\end{itemize}
+
+The rest of the paper is organised as follows: Section II reviews related work, III describes the method, IV reports results, and V concludes.

@@ -1,0 +1,59 @@
+{
+ "n_features": 33,
+ "duplicates_raw": 0,
+ "n_columns_with_missing": 30,
+ "max_pct_missing": 5.63,
+ "zero_variance_features": [],
+ "n_pairs_abs_spearman_gt_0.90": 18,
+ "top_pairs": [
+  [
+   "koi_teq",
+   "koi_insol",
+   1.0
+  ],
+  [
+   "koi_period_err1",
+   "koi_period_err2",
+   1.0
+  ],
+  [
+   "koi_time0bk_err1",
+   "koi_time0bk_err2",
+   1.0
+  ],
+  [
+   "koi_duration_err1",
+   "koi_duration_err2",
+   1.0
+  ],
+  [
+   "koi_depth_err1",
+   "koi_depth_err2",
+   1.0
+  ],
+  [
+   "koi_insol_err1",
+   "koi_insol_err2",
+   0.986
+  ]
+ ],
+ "missing_indicator_macroF1_mean_sd": {
+  "no_flags": [
+   0.9366,
+   0.0052
+  ],
+  "with_flags": [
+   0.9371,
+   0.0034
+  ]
+ },
+ "dataset_sha256": "b77f7332b7fe9fbc5ce4650b7d9f7aea035082ddd2b5701039eaadad2396db65",
+ "versions": {
+  "python": "3.13.18",
+  "sklearn": "1.9.1",
+  "xgboost": "3.4.1",
+  "pandas": "3.0.5",
+  "numpy": "2.5.3",
+  "seed": 42
+ }
+}

@@ -1,0 +1,70 @@
+%=====================================================================
+\section{Literature Review}
+%=====================================================================
+Earlier work splits into catalogue-based studies and light-curve studies. Each study is read for what our approach can take from it and what it leaves open. Table~\ref{tab:lit} summarises all sixteen.
+
+\begin{table*}[!t]
+\caption{Summary of ML-based exoplanet detection and candidate classification studies}
+\label{tab:lit}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.0}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Studies} & \textbf{Dataset} & \textbf{Proposed model} & \textbf{Result} & \textbf{XAI} & \textbf{Limitation}\\
+\midrule
+Rafaih et al., 2025 \cite{rafaih2025} & KOI table, 7,995 rows & Tabular CNN & 92.2\% val.\ acc. & - & Pipeline labels; hard false positives need light curves\\
+Luz et al., 2024 \cite{luz2024} & Kaggle KOI, 3,178 rows after cleaning & Stacking ensemble & 83.08\% acc., 82.41\% F1 & - & False-positive class deleted\\
+Gou, 2025 \cite{gou2025} & KOI table, 9,564 rows & Random forest & 84.98\% acc. & RF importance & Small feature set; no imbalance handling\\
+Bhamare et al., 2021 \cite{bhamare2021} & KOI cumulative table & Majority-vote ensemble & F1 98.28\% & - & Vetting flags reportedly among inputs\\
+Kamal et al., n.d.\ \cite{kamal_gb} & KOI table, 9,564 rows & Gradient boosting with feature selection & 99.80\% mean acc. & - & Columns used not documented\\
+Nayak, 2024 \cite{nayak2024} & Kaggle KOI, 9,564 rows & Random forest & 86\% acc. & - & Accuracy only; no tuning details\\
+Regad\'io, 2025 \cite{regadio2025} & KOI, 26 features & Variational quantum circuit & 79.46\% val.\ acc. & - & PCA hides features; simulation only\\
+Karimi et al., 2025 \cite{karimi2025} & Kaggle flux, 5,074 stars & Random forest with SMOTE & 99.8\% acc., AUC 0.999 & - & Star-level labels; 37 positives\\
+Priyadarshini \& Puri, 2021 \cite{priyadarshini2021} & Kaggle flux, 5,087 train / 570 test & CNN-stacked ensemble & 99.62\% acc. & - & Five test hosts; imbalance untreated\\
+Agnes et al., 2022 \cite{agnes2022} & K2 flux, 5,087 train stars & ExoSGAN, ExoACGAN & Precision and recall 1.00 & - & Only 10 test hosts\\
+Prithivraj \& Kumari, 2023 \cite{prithivraj2023} & Kepler and K2 light curves & Siamese network & 99\% acc. & - & Needs light-curve views\\
+Cu\'ellar et al., 2022 \cite{cuellar2022} & Kepler light curves, real + synthetic & CNN on mixed data & Acc.\ 0.98, F1 0.9801 & - & 200 real test curves\\
+Hansen \& Dittmann, 2024 \cite{hansen2024} & KOI DR25 + light curves & CNN ensemble & $>$80\% sensitivity to 800 d & - & Heavy computation\\
+Choudhary et al., 2025 \cite{choudhary2025} & Kepler TCEs, DR24 & Vision transformer on RP images & F1 0.8722 & - & Under-sampling cuts data\\
+Islam, 2026 \cite{islam2026} & 7,585 KOIs; 4,720 TESS candidates & ExoNet (CNN + attention) & Acc.\ 86.3\%, AUC 0.9549 & Attention, ablation & Kepler-to-TESS domain gap\\
+Malik et al., 2022 \cite{malik2022} & Kepler, K2, TESS light curves & LightGBM on TSFRESH features & AUC 0.948, recall 0.96 & Feature importance, t-SNE & Not a substitute for human vetting\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Rafaih and Murray \cite{rafaih2025} asked whether derived planetary parameters alone can reject KOI false positives, and their CNN reached 92.2\% validation accuracy. We keep that catalogue-only premise. But hard contamination cases still need light curves, so we treat our output as screening, not proof.
+
+Luz et al.\ \cite{luz2024} compared five ensembles with grid search and 10-fold cross-validation, and stacking won with 83.08\% accuracy. We reuse the stacking and tuning idea. They deleted the false-positive class, though, so we apply it to confirmed versus false positive.
+
+Gou \cite{gou2025} fitted four classical models on selected KOI columns, and a random forest reached 84.98\% accuracy. Feature importance came from one forest ranking. We replace that single view with five explanation methods and test how well they agree.
+
+Bhamare et al.\ \cite{bhamare2021} voted over four classifiers on confirmed and false-positive KOIs and reached about 98\% F1. Some of their feature sets reportedly include the pipeline's own false-positive flags. Our pipeline drops those flags and measures how much they would inflate a score.
+
+Kamal et al.\ \cite{kamal_gb} paired ensembles with ANOVA, mutual-information and RFE selection, and gradient boosting reached 99.80\% mean accuracy. The material we reviewed does not list the columns used. We fit selection inside the training folds and report what it did for us, good or bad.
+
+Nayak \cite{nayak2024} compared KNN, a decision tree and a random forest, with the forest best at 86\% accuracy. Accuracy was the only metric. We add precision, recall, F1, ROC-AUC, MCC and confidence intervals.
+
+Regad\'io \cite{regadio2025} ran variational quantum circuits against an MLP on 26 KOI features, reaching 79.46\% validation accuracy. PCA hides which measurements matter. We test PCA directly against selecting original columns.
+
+Karimi et al.\ \cite{karimi2025} classified flux series from 5,074 stars with SMOTE, and a random forest scored 99.8\% accuracy. Only 37 stars were positive before oversampling. We oversample inside training folds only.
+
+Priyadarshini and Puri \cite{priyadarshini2021} stacked classical learners under a CNN and reached 99.62\% accuracy. The test set held five planet hosts. Ours holds hundreds of confirmed KOIs from stars never seen in training.
+
+Agnes et al.\ \cite{agnes2022} used adversarial networks on K2 flux data and scored 1.00 precision and recall on ten planet hosts. A perfect score on so few positives proves little. We attach bootstrap intervals to our numbers.
+
+Prithivraj and Kumari \cite{prithivraj2023} compared a CNN, a ResNet and a Siamese network on light-curve views, and the Siamese network reached 99\% accuracy. None of these models explains its decisions. We stay with tabular data and explain every prediction we report.
+
+Cu\'ellar et al.\ \cite{cuellar2022} trained a CNN on real and synthetic light curves and scored 0.98 accuracy on 200 real curves. Multi-planet systems were left out. We leave light curves for a second stage.
+
+Hansen and Dittmann \cite{hansen2024} recovered single transits with a CNN ensemble, keeping sensitivity above 80\% to 800-day periods. It is built for long periods and is computationally heavy. Ours is routine catalogue screening.
+
+Choudhary et al.\ \cite{choudhary2025} fed recurrence-plot images to a vision transformer and got F1 0.8722. Under-sampling gave only a modest, representation-dependent change. We therefore compare oversampling strategies instead of discarding data.
+
+Islam \cite{islam2026} built ExoNet, a CNN with 8-head attention, for TESS candidates and reached 86.3\% accuracy and 0.9549 AUC. Attention and ablation served as explanation. We use five methods and check whether they agree.
+
+Malik et al.\ \cite{malik2022} fed 789 TSFRESH features to LightGBM and reached an AUC of 0.948 with 0.96 recall on Kepler. The authors say it should assist human vetting, not replace it. We take the same stance.
+
+Taken together, earlier work leaves one gap. No reviewed study combines a leakage-controlled setup, a host-star-aware evaluation, a joint comparison of features and imbalance handling, and a cross-checked explanation. The sections below build exactly that.
+

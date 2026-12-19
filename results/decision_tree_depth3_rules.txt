@@ -1,0 +1,22 @@
+|--- koi_steff_err1 <= -0.45
+|   |--- koi_prad <= 0.53
+|   |   |--- koi_model_snr <= -0.89
+|   |   |   |--- class: 0
+|   |   |--- koi_model_snr >  -0.89
+|   |   |   |--- class: 1
+|   |--- koi_prad >  0.53
+|   |   |--- koi_time0bk <= -0.76
+|   |   |   |--- class: 1
+|   |   |--- koi_time0bk >  -0.76
+|   |   |   |--- class: 0
+|--- koi_steff_err1 >  -0.45
+|   |--- koi_prad <= 0.41
+|   |   |--- koi_duration_err2 <= 0.03
+|   |   |   |--- class: 0
+|   |   |--- koi_duration_err2 >  0.03
+|   |   |   |--- class: 1
+|   |--- koi_prad >  0.41
+|   |   |--- koi_time0bk <= -0.94
+|   |   |   |--- class: 1
+|   |   |--- koi_time0bk >  -0.94
+|   |   |   |--- class: 0

@@ -1,0 +1,153 @@
+%=====================================================================
+\section{Experimental Results}
+%=====================================================================
+\subsection{Model Comparison and Ablation}
+Table~\ref{tab:models} scores all eight models once on the held-out test split (1,464 KOIs from stars never seen in training). The proposed tuned stack ties SVM for the best accuracy (0.952) and has the best precision, F1, macro-F1, MCC and ROC-AUC (0.990). The margins are small. Bootstrap 95\% intervals for the stack and XGBoost overlap almost entirely (accuracy 0.943--0.963 vs.\ 0.939--0.961), and exact McNemar tests find no significant difference from SVM ($p=1.0$) or XGBoost ($p=0.50$). Against LR, KNN, DT, RF and AdaBoost the gap is real ($p\le0.002$). So we read it as on par with the best single models, not a clear win.
+
+\begin{table}[!t]
+\caption{Held-out test results (positive class: confirmed). Proposed model in bold, marked *}
+\label{tab:models}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{mF1} & \textbf{AUC} & \textbf{MCC}\\
+\midrule
+\input{tables/models_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablate} is the ablation, scored by 5-fold group CV on the development split (mean over the seven classifiers, plus XGBoost alone). Adding the 20 uncertainty columns is the single most useful change: macro-F1 rises from 0.917 to 0.938 for XGBoost. RFECV matches it but does not beat it, and PCA hurts.
+
+\begin{table}[!t]
+\caption{Ablation of feature sets (top) and imbalance handling (bottom), 5-fold group CV}
+\label{tab:ablate}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Setting} & \textbf{mF1 (mean)} & \textbf{mF1 (XGB)} & \textbf{Rec} & \textbf{Prec}\\
+\midrule
+\input{tables/ablation_rows.tex}\\
+\bottomrule
+\multicolumn{5}{@{}l@{}}{\textsuperscript{a}Class weights: weighted loss, or sample weights for XGBoost; KNN has none.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{fig_eval.pdf}
+\caption{Test-set evaluation: (a) ROC curves and (b) precision--recall curves for all eight models; (c) confusion matrix of the proposed tuned stack.}
+\label{fig:eval}
+\end{figure*}
+
+\subsection{Progression of the Proposed Method}
+Table~\ref{tab:prog} adds one technique at a time, using 5-fold group CV. A tick means the step was kept in the final pipeline. Scaling and signed-log do nothing for a tree ensemble (macro-F1 0.918 vs.\ 0.917), though LR, KNN, SVM and the stack need them. The uncertainty features give the biggest jump (0.917 to 0.938). RFECV and SMOTE did not help, so they were dropped. Stacking and tuning leave CV scores almost flat (macro-F1 0.938 to 0.940); what they add is the best test AUC and lower variance across models.
+
+\begin{table*}[!t]
+\caption{Progression of the proposed pipeline (5-fold group CV on the development split; each step adds to the previous kept ones)}
+\label{tab:prog}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc c@{}}
+\toprule
+\textbf{Configuration} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{mF1} & \textbf{AUC} & \textbf{Kept}\\
+\midrule
+\input{tables/progression_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Imbalance Handling and Leakage Control}
+Confirmed planets are 31.3\% of the labelled data. In CV (Table~\ref{tab:ablate}), class weights, SMOTE and random oversampling all raise recall (0.89 to 0.91--0.93) but lose more precision (0.88 to 0.84--0.85), so macro-F1 slips slightly. On the test split the same pattern holds for XGBoost: SMOTE gives recall 0.922 and precision 0.912 against 0.913 and 0.925 with no correction. Oversampling pays off only if a missed planet costs more than a false alarm. Resampling is applied after the split and inside each training fold, so synthetic rows never leak into validation or test data.
+
+The leakage check is blunt. Adding the four vetting flags back lets a random forest reach 99.04\% accuracy, about four points above our best honest model. Headline scores in Table~\ref{tab:prior} should be read with that in mind.
+
+\subsection{N-fold Validation}
+Table~\ref{tab:folds} gives the five folds of the proposed model on the development split. Accuracy varies by only 0.004 and ROC-AUC by 0.002, and the means sit close to the test scores, so the pipeline is not tuned to one lucky split.
+
+\begin{table}[!t]
+\caption{Five-fold group CV of the proposed model}
+\label{tab:folds}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Metric} & \textbf{Fold 1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{Mean$\pm$SD}\\
+\midrule
+\input{tables/folds_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with Previous Work}
+Table~\ref{tab:prior} lines our scores up against catalogue-based studies, with care. Datasets, class definitions, cleaning and splits differ, and some inputs are leaky, so we do not rank these numbers. Ours comes from a stricter protocol (host-star split, no vetting flags).
+
+\begin{table}[!t]
+\caption{Comparison with previous catalogue-based work (not like-for-like)}
+\label{tab:prior}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+\textbf{Study} & \textbf{Data} & \textbf{Acc} & \textbf{F1} & \textbf{AUC} & \textbf{XAI}\\
+\midrule
+Rafaih \cite{rafaih2025} & KOI & 92.2 & - & - & -\\
+Luz \cite{luz2024} & KOI, no FP & 83.08 & 82.41 & - & -\\
+Gou \cite{gou2025} & KOI & 84.98 & - & - & RF imp.\\
+Bhamare \cite{bhamare2021} & KOI & - & 98.28 & - & -\\
+Kamal \cite{kamal_gb} & KOI & 99.80 & - & - & -\\
+Nayak \cite{nayak2024} & KOI & 86 & - & - & -\\
+Regad\'io \cite{regadio2025} & KOI & 79.46 & - & - & -\\
+\midrule
+\input{tables/prior_last_row.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explainability Results}
+Table~\ref{tab:xai} lists the top three features from each method and how closely each ranking follows SHAP on XGBoost (Spearman $\rho$; top-five Jaccard). Fig.~\ref{fig:xai} shows the rankings. Planet radius and transit-duration uncertainty appear in almost every list, which fits the physics: giant ``planets'' are often eclipsing binaries, and a poorly constrained duration suggests a weak or odd transit. Agreement is moderate, not strong. Permutation importance on XGBoost tracks SHAP well ($\rho=0.77$), the stack less so (0.47), and LR coefficients barely at all (0.18). So no single ranking should be trusted alone. Correlated columns share credit differently in each method.
+
+\begin{table}[!t]
+\caption{Top features by XAI method and agreement with SHAP}
+\label{tab:xai}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lp{3.3cm}cc@{}}
+\toprule
+\textbf{Method (model)} & \textbf{Top-3 features} & $\boldsymbol\rho$ & \textbf{J@5}\\
+\midrule
+\input{tables/xai_rows.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{fig_xai.pdf}
+\caption{(a) Top-10 feature rankings (scaled to the largest value per method): RF MDI, stack and XGBoost permutation importance, XGBoost mean $|$SHAP$|$. (b) SHAP beeswarm for XGBoost.}
+\label{fig:xai}
+\end{figure*}
+
+Finally, we ran the stack over the 2,248 unresolved candidates. 823 score at or above 0.5 and 450 at or above 0.9, while 1,038 fall below 0.1. These are screening scores, not discoveries; each still needs light-curve vetting. Note that the stack is explained only by permutation importance, and our data copy is a mirror of the NASA table.
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+We built a leakage-controlled screening model for Kepler objects of interest and explained it five ways. A tuned stack of random forest, XGBoost and SVM reached 95.2\% accuracy, F1 0.923 and ROC-AUC 0.990 on stars it had never seen, and five-fold validation agreed (accuracy 0.948$\pm$0.004). The main gain came from the uncertainty columns, not from fancier resampling or selection. The novelty is the protocol as much as the model: a host-star split, flag removal with a measured leakage cost, fold-wise preprocessing, a head-to-head test of imbalance strategies, and a cross-method explanation check.
+
+There are limits. The stack is statistically tied with SVM and XGBoost, one catalogue and one split family were used, and the prior-work comparison is not like-for-like. SHAP, MDI and tree rules do not explain the stack directly. Future work should add light-curve features, test transfer to TESS, use SHAP on the full stack and calibrate the screening probabilities.
+
+\section*{Data Availability}
+The KOI cumulative table is available from the NASA Exoplanet Archive \cite{nea_koi}. All code, tables and figures are in the accompanying project, and \texttt{run\_all.sh} reproduces every result.
+
+\section*{Acknowledgement}
+The authors thank the Department of Computer Science and Engineering, American International University-Bangladesh, for its support. This work uses data from the NASA Exoplanet Archive, operated by Caltech under contract with NASA.
+
